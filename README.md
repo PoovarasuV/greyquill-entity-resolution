@@ -12,7 +12,7 @@ This repository contains the implementation of `score_pair` for the supplied cus
 Place the supplied `customer-records.csv` in this directory, then run this one command:
 
 ```bash
-python score_pair.py customer-records.csv R0065 R0087
+python3 score_pair.py customer-records.csv R0065 R0087
 ```
 
 The command prints a JSON object containing the two record IDs, the weighted confidence, the comparison methods used, and the individual field scores. Replace the two IDs with any IDs present in the CSV.
