@@ -1,3 +1,4 @@
+
 # Customer Record Similarity
 
 A small Python implementation of `score_pair` for the Greyquill Forward Deployed Engineer Intern assignment. It compares two customer records using the supplied `PLAN` and returns a weighted similarity score with per-field evidence.
@@ -72,7 +73,7 @@ For each token pair, the implementation takes the stronger of:
 - `difflib.SequenceMatcher` character similarity; and
 - a Soundex agreement score.
 
-It then finds the best one-to-one alignment between the tokens. Extra unmatched tokens reduce the score. This is a practical heuristic for the supplied task, not a universal phonetic model for every language or naming convention.
+It then finds the best one-to-one alignment between the tokens. Extra unmatched tokens reduce the score. The Soundex comparison only contributes when both tokens produce non-empty Soundex codes. This is a practical heuristic for the supplied task, not a universal phonetic model for every language or naming convention.
 
 ### Email similarity (`edit_distance`)
 
@@ -84,7 +85,7 @@ The result is between `0.0` and `1.0`.
 
 ### Phone normalization (`normalized_phone`)
 
-The implementation removes spaces and hyphens, an optional `+91` prefix, and one leading zero, then compares the remaining strings exactly, as specified in the starter file.
+The implementation removes spaces and hyphens, an optional `+91` prefix, and one leading zero, then compares the remaining strings exactly, as specified in the starter file. Empty normalized phone values are not treated as matches.
 
 ### Date comparison (`date`)
 

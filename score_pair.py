@@ -1,3 +1,4 @@
+
 """Pairwise customer-record similarity for the Greyquill FDE intern task.
 
 Only Python's standard library is required.
@@ -86,8 +87,16 @@ def _token_similarity(left: str, right: str) -> float:
         return 0.92
     if len(right) == 1 and left.startswith(right):
         return 0.92
+
     edit_score = SequenceMatcher(None, left, right).ratio()
-    phonetic_score = 0.90 if _soundex(left) == _soundex(right) else 0.0
+
+    left_code = _soundex(left)
+    right_code = _soundex(right)
+
+    phonetic_score = (
+        0.90 if left_code and left_code == right_code else 0.0
+    )
+
     return max(edit_score, phonetic_score)
 
 
@@ -100,7 +109,10 @@ def _phonetic_name_similarity(left: object, right: object) -> float:
     best = 0.0
     # Names are short; exhaustive one-to-one token alignment is inexpensive.
     for positions in permutations(range(len(long)), len(short)):
-        matched = sum(_token_similarity(short[i], long[pos]) for i, pos in enumerate(positions))
+        matched = sum(
+            _token_similarity(short[i], long[pos])
+            for i, pos in enumerate(positions)
+        )
         best = max(best, matched / max(len(a), len(b)))
     return min(1.0, max(0.0, best))
 
@@ -159,19 +171,35 @@ def _parse_date(value: object) -> date | None:
 def _field_similarity(left: object, right: object, method: str) -> float:
     if method == "phonetic":
         return _phonetic_name_similarity(left, right)
+
     if method == "edit_distance":
-        return _levenshtein_similarity(_clean_text(left).replace(" ", ""), _clean_text(right).replace(" ", ""))
+        return _levenshtein_similarity(
+            _clean_text(left).replace(" ", ""),
+            _clean_text(right).replace(" ", ""),
+        )
+
     if method == "normalized_phone":
-        return float(_normalize_phone(left) == _normalize_phone(right))
+        first = _normalize_phone(left)
+        second = _normalize_phone(right)
+        return float(bool(first) and first == second)
+
     if method == "date":
         first, second = _parse_date(left), _parse_date(right)
-        return float(first is not None and second is not None and first == second)
+        return float(
+            first is not None and second is not None and first == second
+        )
+
     if method == "exact":
         return float(_clean_text(left) == _clean_text(right))
+
     raise ValueError(f"Unsupported comparison method: {method!r}")
 
 
-def score_pair(a: dict[str, object], b: dict[str, object], plan: list[FieldComparison]) -> MatchResult:
+def score_pair(
+    a: dict[str, object],
+    b: dict[str, object],
+    plan: list[FieldComparison],
+) -> MatchResult:
     """Score two records using only fields populated on both sides.
 
     Name similarity is token-order independent and supports initials. Soundex
@@ -186,20 +214,28 @@ def score_pair(a: dict[str, object], b: dict[str, object], plan: list[FieldCompa
     for comparison in plan:
         left = a.get(comparison.attribute)
         right = b.get(comparison.attribute)
+
         if not _clean_text(left) or not _clean_text(right):
             continue
+
         weight = float(comparison.weight)
         if weight < 0:
             raise ValueError("Field comparison weights must be non-negative")
+
         score = _field_similarity(left, right, comparison.method)
         score = min(1.0, max(0.0, score))
+
         field_scores[comparison.attribute] = score
         weighted_total += score * weight
         compared_weight += weight
+
         if comparison.method not in methods:
             methods.append(comparison.method)
 
-    confidence = weighted_total / compared_weight if compared_weight > 0 else 0.0
+    confidence = (
+        weighted_total / compared_weight if compared_weight > 0 else 0.0
+    )
+
     return MatchResult(
         confidence=min(1.0, max(0.0, confidence)),
         algorithm="+".join(methods),
@@ -212,18 +248,28 @@ if __name__ == "__main__":
     import csv
     import json
 
-    parser = argparse.ArgumentParser(description="Score two records from a CSV file.")
+    parser = argparse.ArgumentParser(
+        description="Score two records from a CSV file."
+    )
     parser.add_argument("csv_file", help="Path to customer-records.csv")
     parser.add_argument("record_id_a", help="First record ID")
     parser.add_argument("record_id_b", help="Second record ID")
     args = parser.parse_args()
 
     with open(args.csv_file, newline="", encoding="utf-8-sig") as handle:
-        records = {row["record_id"]: row for row in csv.DictReader(handle)}
+        records = {
+            row["record_id"]: row for row in csv.DictReader(handle)
+        }
+
     if args.record_id_a not in records or args.record_id_b not in records:
         parser.error("One or both record IDs were not found in the CSV.")
 
-    result = score_pair(records[args.record_id_a], records[args.record_id_b], PLAN)
+    result = score_pair(
+        records[args.record_id_a],
+        records[args.record_id_b],
+        PLAN,
+    )
+
     print(json.dumps({
         "record_ids": [args.record_id_a, args.record_id_b],
         "confidence": round(result.confidence, 4),
